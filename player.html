@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRON LOCK · ACCESS TERMINAL</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<style>
+:root{--c:#00f5ff;--bg:#000810;--panel:rgba(0,18,36,0.9);--grid:rgba(0,245,255,.05);--glow:0 0 8px #00f5ff,0 0 24px #00f5ff44;--gs:0 0 5px #00f5ff,0 0 12px #00f5ff44;--red:#ff2244;--green:#00ff88;--orange:#ff8c00}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);font-family:'Share Tech Mono',monospace;color:var(--c);overflow:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.13) 2px,rgba(0,0,0,0.13) 4px);pointer-events:none;z-index:999}
+.topbar{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--c),transparent);z-index:100;animation:pulse 3s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.corner{position:fixed;width:48px;height:48px;z-index:10;opacity:.55}
+.ctl{top:10px;left:10px;border-top:2px solid var(--c);border-left:2px solid var(--c)}
+.ctr{top:10px;right:10px;border-top:2px solid var(--c);border-right:2px solid var(--c)}
+.cbl{bottom:10px;left:10px;border-bottom:2px solid var(--c);border-left:2px solid var(--c)}
+.cbr{bottom:10px;right:10px;border-bottom:2px solid var(--c);border-right:2px solid var(--c)}
+.cdot-wrap{position:fixed;top:16px;right:68px;z-index:200;display:flex;align-items:center;gap:5px;font-size:.6rem;letter-spacing:.1em;color:rgba(0,245,255,.38)}
+.cdot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:blink 1.1s infinite}
+.cdot.off{background:var(--red);box-shadow:0 0 6px var(--red)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.1}}
+
+/* ROOM SELECT */
+#roomSelect{position:fixed;inset:0;z-index:700;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px}
+#roomSelect::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:44px 44px;pointer-events:none}
+.rs-logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(1.8rem,5vw,3rem);letter-spacing:.3em;color:var(--c);text-shadow:var(--glow);text-align:center}
+.rs-logo span{color:#fff}
+.rs-sub{font-size:.68rem;letter-spacing:.4em;color:rgba(0,245,255,.4);text-align:center}
+.rs-panel{background:var(--panel);border:1px solid rgba(0,245,255,.28);padding:32px;width:min(420px,88vw);position:relative;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.rs-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--c),transparent)}
+.rs-title{font-family:'Orbitron',sans-serif;font-size:.9rem;letter-spacing:.22em;text-align:center;margin-bottom:22px}
+.room-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.room-btn{font-family:'Orbitron',sans-serif;font-size:.9rem;letter-spacing:.18em;padding:20px 14px;border:1px solid rgba(0,245,255,.3);background:rgba(0,245,255,.03);color:var(--c);cursor:pointer;text-transform:uppercase;transition:all .18s;text-align:center;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.room-btn:hover{background:rgba(0,245,255,.12);color:#fff;border-color:var(--c);box-shadow:var(--glow)}
+
+/* MINI TIMER BAR */
+#timerBar{position:fixed;top:0;left:0;right:0;z-index:500;display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 16px;background:rgba(0,5,15,.9);border-bottom:1px solid rgba(0,245,255,.15);font-family:'Orbitron',sans-serif}
+.tb-room{font-size:.62rem;letter-spacing:.18em;color:rgba(0,245,255,.5)}
+.tb-time{font-size:1.1rem;font-weight:700;letter-spacing:.12em;color:var(--c);text-shadow:var(--gs);transition:color .3s}
+.tb-time.warn{color:var(--orange);text-shadow:0 0 8px var(--orange)}
+.tb-time.crit{color:var(--red);text-shadow:0 0 10px var(--red);animation:cb .5s infinite}
+@keyframes cb{0%,100%{opacity:1}50%{opacity:.3}}
+.tb-status{font-size:.6rem;letter-spacing:.12em;padding:2px 7px;border:1px solid;text-transform:uppercase}
+.tbs-run{color:var(--green);border-color:var(--green)}.tbs-stop{color:var(--orange);border-color:var(--orange)}.tbs-done{color:var(--red);border-color:var(--red)}.tbs-idle{color:rgba(0,245,255,.35);border-color:rgba(0,245,255,.2)}
+
+/* MAIN */
+.wrap{position:relative;z-index:1;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 16px 16px;gap:0}
+.logo{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(1.4rem,4vw,2.2rem);letter-spacing:.3em;color:var(--c);text-shadow:var(--glow);text-align:center;margin-bottom:2px}
+.logo span{color:#fff}
+.sub{font-size:.62rem;letter-spacing:.38em;color:rgba(0,245,255,.36);text-align:center;margin-bottom:16px}
+.room-tag{font-family:'Orbitron',sans-serif;font-size:.7rem;letter-spacing:.25em;color:rgba(0,245,255,.5);text-align:center;margin-bottom:14px;border:1px solid rgba(0,245,255,.18);padding:4px 16px;display:inline-block}
+
+.panel{background:var(--panel);border:1px solid rgba(0,245,255,.26);padding:clamp(18px,3vw,28px);width:min(440px,96vw);position:relative;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));backdrop-filter:blur(8px)}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--c),transparent)}
+
+.lock-icon{text-align:center;font-size:clamp(2.2rem,5.5vw,3rem);margin-bottom:10px;filter:drop-shadow(0 0 12px var(--c));animation:lp 2.2s ease-in-out infinite;transition:filter .3s}
+@keyframes lp{0%,100%{filter:drop-shadow(0 0 12px var(--c))}50%{filter:drop-shadow(0 0 26px var(--c)) drop-shadow(0 0 48px rgba(0,245,255,.33))}}
+.lock-icon.open{filter:drop-shadow(0 0 18px var(--green))!important;animation:none}
+.lock-icon.deny{filter:drop-shadow(0 0 18px var(--red))!important;animation:shake .4s forwards}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+
+.status-bar{font-size:.72rem;letter-spacing:.14em;padding:8px 12px;border:1px solid rgba(0,245,255,.18);text-align:center;margin-bottom:14px;min-height:34px;display:flex;align-items:center;justify-content:center;transition:all .22s}
+.status-bar.ok{color:var(--green);border-color:var(--green);background:rgba(0,255,136,.05);text-shadow:0 0 8px var(--green)}
+.status-bar.err{color:var(--red);border-color:var(--red);background:rgba(255,34,68,.05);text-shadow:0 0 8px var(--red)}
+.status-bar.warn{color:var(--orange);border-color:var(--orange)}
+
+.digits{display:flex;gap:clamp(7px,2vw,13px);justify-content:center;margin-bottom:clamp(10px,2vw,18px)}
+.dbox{width:clamp(52px,13vw,68px);height:clamp(64px,16vw,82px);border:1px solid rgba(0,245,255,.32);display:flex;align-items:center;justify-content:center;font-family:'Orbitron',sans-serif;font-size:clamp(1.4rem,4vw,1.9rem);font-weight:700;color:var(--c);background:rgba(0,245,255,.03);transition:all .14s;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+.dbox.on{background:rgba(0,245,255,.1);border-color:var(--c);box-shadow:var(--gs)}
+.dbox.ok{border-color:var(--green);color:var(--green);text-shadow:0 0 8px var(--green);box-shadow:0 0 10px var(--green)}
+.dbox.bad{border-color:var(--red);color:var(--red);text-shadow:0 0 8px var(--red);box-shadow:0 0 10px var(--red)}
+
+
+
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(7px,2vw,11px)}
+.nk{font-family:'Orbitron',sans-serif;font-size:clamp(.95rem,3vw,1.25rem);font-weight:700;padding:clamp(11px,2.5vw,17px) 8px;border:1px solid rgba(0,245,255,.28);background:rgba(0,245,255,.03);color:var(--c);cursor:pointer;transition:all .11s;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 100%,0 100%);letter-spacing:.06em;user-select:none;-webkit-tap-highlight-color:transparent}
+.nk:active:not(:disabled){transform:scale(.93)}
+.nk:hover:not(:disabled){background:rgba(0,245,255,.12);color:#fff;box-shadow:var(--gs);border-color:var(--c)}
+.nk:disabled{opacity:.22;cursor:not-allowed}
+.nk.del{color:var(--orange);border-color:rgba(255,140,0,.32)}.nk.del:hover{background:rgba(255,140,0,.1);box-shadow:0 0 9px var(--orange)}
+.nk.enter{color:var(--green);border-color:rgba(0,255,136,.32);font-size:clamp(.65rem,2vw,.88rem);letter-spacing:.14em}.nk.enter:hover:not(:disabled){background:rgba(0,255,136,.1);box-shadow:0 0 9px var(--green)}
+
+
+.wait-msg{display:none;text-align:center;border:1px solid rgba(0,245,255,.18);padding:16px;color:rgba(0,245,255,.46);font-size:.76rem;letter-spacing:.14em;line-height:2;animation:fa 1.5s ease-in-out infinite}
+@keyframes fa{0%,100%{opacity:.5}50%{opacity:1}}
+.stag{font-size:.62rem;letter-spacing:.16em;color:rgba(0,245,255,.28);text-align:center;margin-top:12px}
+
+/* WIN OVERLAY */
+#winOverlay{display:none;position:fixed;inset:0;z-index:900;background:rgba(0,12,6,.92);align-items:center;justify-content:center;flex-direction:column;gap:16px}
+#winOverlay.show{display:flex;animation:fadein .4s}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.win-bg{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,255,136,.07) 0%,transparent 70%);animation:rp 1.5s ease-in-out infinite}
+@keyframes rp{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+.win-title{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(2rem,8vw,4.2rem);letter-spacing:.2em;color:var(--green);text-shadow:0 0 20px var(--green),0 0 55px rgba(0,255,136,.38);text-align:center;position:relative;animation:glitch .65s .2s ease-in-out}
+@keyframes glitch{0%{transform:skewX(0)}20%{transform:skewX(-4deg)}40%{transform:skewX(3deg)}60%{transform:skewX(-2deg)}100%{transform:skewX(0)}}
+.win-sub{font-size:.82rem;letter-spacing:.26em;color:rgba(0,255,136,.6);text-align:center;position:relative}
+.win-close{font-family:'Orbitron',sans-serif;font-size:.78rem;letter-spacing:.18em;padding:13px 30px;border:1px solid var(--green);background:transparent;color:var(--green);cursor:pointer;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);transition:all .18s;position:relative;margin-top:8px}
+.win-close:hover{background:rgba(0,255,136,.12);box-shadow:0 0 14px var(--green)}
+
+/* TIME UP OVERLAY */
+#timeUpOverlay{display:none;position:fixed;inset:0;z-index:850;background:rgba(20,0,0,.94);align-items:center;justify-content:center;flex-direction:column;gap:14px}
+#timeUpOverlay.show{display:flex;animation:fadein .4s}
+.tu-bg{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(255,34,68,.07) 0%,transparent 70%);animation:rp 1s ease-in-out infinite}
+.tu-title{font-family:'Orbitron',sans-serif;font-weight:900;font-size:clamp(2rem,8vw,4.5rem);letter-spacing:.18em;color:var(--red);text-shadow:0 0 22px var(--red),0 0 60px rgba(255,34,68,.4);text-align:center;position:relative;animation:cb .6s infinite}
+.tu-sub{font-size:.8rem;letter-spacing:.25em;color:rgba(255,34,68,.65);text-align:center;position:relative}
+</style>
+</head>
+<body>
+<div class="topbar"></div>
+<div class="corner ctl"></div><div class="corner ctr"></div>
+<div class="corner cbl"></div><div class="corner cbr"></div>
+<div class="cdot-wrap"><div class="cdot" id="cDot"></div><span id="cLbl">CONNECTING</span></div>
+
+<!-- TIMER BAR -->
+<div id="timerBar" style="display:none">
+  <span class="tb-room" id="tb-room">ROOM ?</span>
+  <span class="tb-time" id="tb-time">--:--</span>
+  <span class="tb-status tbs-idle" id="tb-status">IDLE</span>
+</div>
+
+<!-- ROOM SELECT -->
+<div id="roomSelect">
+  <div class="rs-logo">TRON <span>LOCK</span></div>
+  <div class="rs-sub">◈ PLAYER ACCESS TERMINAL ◈</div>
+  <div class="rs-panel">
+    <div class="rs-title">SELECT YOUR ROOM</div>
+    <div class="room-grid">
+      <button class="room-btn" onclick="joinRoom('room1')">⬡ ROOM 1</button>
+      <button class="room-btn" onclick="joinRoom('room2')">⬡ ROOM 2</button>
+      <button class="room-btn" onclick="joinRoom('room3')">⬡ ROOM 3</button>
+      <button class="room-btn" onclick="joinRoom('room4')">⬡ ROOM 4</button>
+      <button class="room-btn" onclick="joinRoom('room5')">⬡ ROOM 5</button>
+      <button class="room-btn" onclick="joinRoom('room6')">⬡ ROOM 6</button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN GAME -->
+<div class="wrap" id="gameWrap" style="display:none">
+  <div class="logo">TRON <span>LOCK</span></div>
+  <div class="sub">◈ ACCESS TERMINAL ◈</div>
+  <div class="room-tag" id="roomTag">ROOM ?</div>
+  <div class="panel">
+    <div class="lock-icon" id="lockIcon">🔒</div>
+    <div class="status-bar" id="statusBar">CONNECTING TO GRID...</div>
+    <div class="wait-msg" id="waitMsg">⬡ NO ACTIVE PASSCODE<br>AWAITING ADMIN COMMAND...</div>
+    <div class="digits" id="digits">
+      <div class="dbox" id="d0">_</div><div class="dbox" id="d1">_</div>
+      <div class="dbox" id="d2">_</div><div class="dbox" id="d3">_</div>
+    </div>
+    
+    <div class="numpad" id="numpad">
+      <button class="nk" onclick="press('1')">1</button>
+      <button class="nk" onclick="press('2')">2</button>
+      <button class="nk" onclick="press('3')">3</button>
+      <button class="nk" onclick="press('4')">4</button>
+      <button class="nk" onclick="press('5')">5</button>
+      <button class="nk" onclick="press('6')">6</button>
+      <button class="nk" onclick="press('7')">7</button>
+      <button class="nk" onclick="press('8')">8</button>
+      <button class="nk" onclick="press('9')">9</button>
+      <button class="nk del" onclick="del()">⌫</button>
+      <button class="nk" onclick="press('0')">0</button>
+      <button class="nk enter" id="enterBtn" onclick="submit()" disabled>ENTER ▶</button>
+    </div>
+
+    <div class="stag" id="sessTag">SESSION: —</div>
+  </div>
+</div>
+
+<!-- WIN -->
+<div id="winOverlay">
+  <div class="win-bg"></div>
+  <div class="win-title">ACCESS GRANTED</div>
+  <div class="win-sub">IDENTITY CONFIRMED ◈ WELCOME TO THE GRID</div>
+  <button class="win-close" onclick="closeWin()">◈ CONTINUE</button>
+</div>
+
+<!-- TIME UP -->
+<div id="timeUpOverlay">
+  <div class="tu-bg"></div>
+  <div class="tu-title">TIME'S UP</div>
+  <div class="tu-sub">SESSION EXPIRED ◈ AWAIT ADMIN RESET</div>
+</div>
+
+<script>
+const FB={
+  apiKey:"AIzaSyDj5A4Exm9R0XCy5tnTNBeIwm7ar8_CvMg",
+  authDomain:"xypher-vault.firebaseapp.com",
+  databaseURL:"https://xypher-vault-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"xypher-vault",
+  storageBucket:"xypher-vault.appspot.com",
+  messagingSenderId:"000000000000",
+  appId:"1:000000000000:web:0000000000000000"
+};
+const RNAME={room1:'ROOM 1',room2:'ROOM 2',room3:'ROOM 3',room4:'ROOM 4',room5:'ROOM 5',room6:'ROOM 6'};
+const DEVICE=(()=>{const u=navigator.userAgent;if(/iPhone/i.test(u))return'iPhone';if(/iPad/i.test(u))return'iPad';if(/Android/i.test(u))return'Android';if(/Mac/i.test(u))return'MacOS';if(/Win/i.test(u))return'Windows';return'Device';})();
+
+firebase.initializeApp(FB);
+const db=firebase.database();
+
+let myRoom=null,input='',sessVer=-1,activeCode=null,gameOver=false,timerData=null;
+
+db.ref('.info/connected').on('value',s=>{
+  const on=s.val();
+  document.getElementById('cDot').className='cdot'+(on?'':' off');
+  document.getElementById('cLbl').textContent=on?'CONNECTED':'OFFLINE';
+});
+
+// Check URL param for room auto-join
+const urlRoom=new URLSearchParams(location.search).get('room');
+if(urlRoom&&['room1','room2','room3','room4','room5','room6'].includes(urlRoom))joinRoom(urlRoom);
+
+function joinRoom(r){
+  myRoom=r;
+  document.getElementById('roomSelect').style.display='none';
+  document.getElementById('gameWrap').style.display='flex';
+  document.getElementById('timerBar').style.display='flex';
+  document.getElementById('roomTag').textContent=RNAME[r];
+  document.getElementById('tb-room').textContent=RNAME[r];
+
+  db.ref('rooms/'+r+'/session').on('value',snap=>{
+    const s=snap.val();
+    const nv=s?.version||1;
+    if(nv!==sessVer){
+      sessVer=nv;gameOver=false;input='';
+      updDigits();enablePad(true);
+      document.getElementById('numpad').style.display='grid';
+      document.getElementById('lockIcon').className='lock-icon';
+      document.getElementById('lockIcon').textContent='🔒';
+      document.getElementById('winOverlay').classList.remove('show');
+      document.getElementById('timeUpOverlay').classList.remove('show');
+      
+      // Clear cracked status on new session
+      db.ref('rooms/'+r+'/status').remove();
+    }
+    activeCode=s?.code||null;
+    document.getElementById('sessTag').textContent='SESSION '+(s?.version||1)+'  ◈  UNLIMITED ATTEMPTS';
+    if(!activeCode){showWait();}else{hideWait();setSt('ENTER 4-DIGIT ACCESS CODE','');}
+  });
+
+  db.ref('rooms/'+r+'/timer').on('value',snap=>{
+    timerData=snap.val();
+    updTimerBar();
+    if(timerData?.status==='done'&&!gameOver){
+      showTimeUp();
+    }
+  });
+
+  setInterval(tickTimer,400);
+}
+
+// ── TIMER ──
+function calcRem(t){
+  if(!t)return 0;
+  if(t.status==='running'){const el=(Date.now()-t.startedAt)/1000;return Math.max(0,(t.duration||0)-el);}
+  return t.remaining||0;
+}
+function fmt(s){
+  const sec=Math.ceil(s);if(sec<=0)return'00:00';
+  const m=Math.floor(sec/60),ss=sec%60;
+  return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+}
+
+function tickTimer(){
+  if(!timerData)return;
+  const rem=calcRem(timerData);
+  updTimerBar(rem);
+  if(rem<=0&&timerData.status==='running'&&!gameOver)showTimeUp();
+}
+
+function updTimerBar(rem){
+  const r=rem!==undefined?rem:calcRem(timerData);
+  const te=document.getElementById('tb-time');
+  const se=document.getElementById('tb-status');
+  if(!timerData){te.textContent='--:--';return;}
+  te.textContent=fmt(r);
+  te.className='tb-time'+(r<=30&&timerData.status==='running'?' crit':r<=60&&timerData.status==='running'?' warn':'');
+  if(timerData.status==='running'){se.textContent='RUNNING';se.className='tb-status tbs-run';}
+  else if(timerData.status==='stopped'){se.textContent='PAUSED';se.className='tb-status tbs-stop';}
+  else if(timerData.status==='done'){se.textContent='TIME UP';se.className='tb-status tbs-done';}
+  else{se.textContent='IDLE';se.className='tb-status tbs-idle';}
+}
+
+function showTimeUp(){
+  if(gameOver)return;
+  gameOver=true;enablePad(false);
+  document.getElementById('timeUpOverlay').classList.add('show');
+}
+
+// ── INPUT ──
+function press(n){if(gameOver||input.length>=4)return;input+=n;updDigits();document.getElementById('enterBtn').disabled=input.length<4;}
+function del(){if(gameOver)return;input=input.slice(0,-1);updDigits();document.getElementById('enterBtn').disabled=input.length<4;}
+function updDigits(){
+  for(let i=0;i<4;i++){const b=document.getElementById('d'+i);b.className='dbox'+(i<input.length?' on':'');b.textContent=i<input.length?input[i]:'_';}
+}
+
+async function submit(){
+  if(input.length<4||gameOver||!activeCode)return;
+  const guess=input;input='';updDigits();document.getElementById('enterBtn').disabled=true;
+  for(let i=0;i<4;i++){const b=document.getElementById('d'+i);b.textContent=guess[i];}
+  const win=(guess===activeCode);
+  for(let i=0;i<4;i++)document.getElementById('d'+i).className='dbox '+(win?'ok':'bad');
+  const key=db.ref('log').push().key;
+  await db.ref('log/'+key).set({guess,win,ts:Date.now(),time:new Date().toLocaleTimeString(),device:DEVICE,room:myRoom,session:sessVer});
+  if(win){
+    document.getElementById('lockIcon').className='lock-icon open';
+    document.getElementById('lockIcon').textContent='🔓';
+    setSt('ACCESS GRANTED','ok');gameOver=true;enablePad(false);
+    await db.ref('rooms/'+myRoom+'/status').set({cracked:true,crackedAt:Date.now(),crackedBy:DEVICE,session:sessVer});
+    await db.ref('rooms/'+myRoom+'/timer').update({status:'stopped',remaining:calcRem(timerData)});
+    setTimeout(()=>document.getElementById('winOverlay').classList.add('show'),450);
+  } else {
+    document.getElementById('lockIcon').className='lock-icon deny';
+    setTimeout(()=>document.getElementById('lockIcon').className='lock-icon',600);
+    setSt('ACCESS DENIED — TRY AGAIN','err');
+    setTimeout(()=>{for(let i=0;i<4;i++)document.getElementById('d'+i).className='dbox';setSt('ENTER 4-DIGIT ACCESS CODE','');},800);
+  }
+}
+
+
+
+function enablePad(on){document.querySelectorAll('.nk').forEach(b=>b.disabled=!on);if(!on)document.getElementById('enterBtn').disabled=true;}
+function setSt(msg,cls){const el=document.getElementById('statusBar');el.textContent=msg;el.className='status-bar'+(cls?' '+cls:'');}
+function showWait(){document.getElementById('waitMsg').style.display='block';document.getElementById('digits').style.display='none';document.getElementById('numpad').style.display='none';setSt('AWAITING ADMIN COMMAND...','warn');}
+function hideWait(){document.getElementById('waitMsg').style.display='none';document.getElementById('digits').style.display='flex';document.getElementById('numpad').style.display='grid';}
+function closeWin(){document.getElementById('winOverlay').classList.remove('show');}
+
+document.addEventListener('keydown',e=>{
+  if(!myRoom)return;
+  if(e.key>='0'&&e.key<='9')press(e.key);
+  if(e.key==='Backspace')del();
+  if(e.key==='Enter'&&input.length===4)submit();
+});
+</script>
+</body>
+</html>
